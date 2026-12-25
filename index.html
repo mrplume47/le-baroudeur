@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Le Baroudeur</title>
+<meta name="claude:search" content="Carnet de bord pour conducteur routier en France. On y suit conduite, pauses, amplitude et semaine sur un disque de tachygraphe, on vérifie si un trajet passe, on note ses frais et on range ses documents dans un coffre chiffré. Aussi appelé calculateur de temps de conduite ou assistant tachygraphe.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://unpkg.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self' https://unpkg.com https://valhalla1.openstreetmap.de https://nominatim.openstreetmap.org https://overpass.kumi.systems https://overpass-api.de https://api.open-meteo.com https://fonts.googleapis.com https://fonts.gstatic.com https://tile.openstreetmap.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0b4a9e">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg"><link rel="apple-touch-icon" href="icone-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css"></head><body>
+<header class="band tete"><img src="icone.svg" alt="" width="44" height="44"><h1>Le Baroudeur</h1><p id="horloge"><b>--:--</b><small></small></p>
+<button id="micro" class="rond" aria-pressed="false" aria-label="Commande vocale" title="Commande vocale"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></header>
+<p id="alerte" role="alert" hidden></p>
+
+<main>
+<section id="v-route" data-v="route">
+ <div class="band bleu tableau">
+  <div class="disque"><svg id="disque" viewBox="0 0 400 400" role="img" aria-label="Disque de la journée"></svg><div id="centre"></div></div>
+  <div class="cote">
+   <div id="activites" role="group" aria-label="Activité en cours">
+    <button data-k="C">Conduite</button><button data-k="T">Autre travail</button><button data-k="D">Disponibilité</button><button data-k="P">Pause</button><button data-k="F" class="large">Fin de journée</button></div>
+   <div id="jauges"></div>
+  </div>
+ </div>
+ <div class="band">
+  <h2>Est-ce que ça passe ?</h2>
+  <form id="trajet" class="grille">
+   <label>Départ<input id="de" list="villes" data-s="trajet.de" autocomplete="off" placeholder="Ville ou adresse" required></label>
+   <label>Arrivée<input id="a" list="villes" data-s="trajet.a" autocomplete="off" placeholder="Ville ou adresse" required></label>
+   <label>Heure de départ<input id="dep" type="datetime-local"><small>Vide : maintenant</small></label>
+   <label>Chargement (min)<input id="charge" type="number" min="0" max="600" inputmode="numeric" data-s="trajet.charge"></label>
+   <label>Déchargement (min)<input id="decharge" type="number" min="0" max="600" inputmode="numeric" data-s="trajet.decharge"></label>
+   <label>Distance (km)<input id="km" type="number" min="1" max="5000" inputmode="numeric"><small>Vide : calcul automatique</small></label>
+   <div class="boutons"><button class="fort">Vérifier le trajet</button><button type="button" id="ici" class="reseau">Partir de ma position</button></div>
+  </form><datalist id="villes"></datalist>
+  <div id="verdict" aria-live="polite"></div>
+ </div>
+ <div id="zonecarte" class="reseau">
+  <div id="panneau" hidden></div><div id="carte"></div>
+  <div id="bas" hidden></div>
+  <div class="band boutons" id="outils"><button id="naviguer" class="fort">Démarrer le guidage</button><button id="parkings">Parkings avant ma pause</button><button id="danger">Marquer une zone de danger</button></div>
+ </div>
+ <div class="band" id="infos"><div id="meteo"></div><div id="listeparkings"></div>
+  <p class="note" id="horsreseau" hidden>Dans cette version d'essai, la carte, le GPS et la météo ne peuvent pas fonctionner. Les distances viennent d'une table de 80 villes. La version à installer sur le téléphone a tout.</p></div>
+</section>
+
+<section id="v-semaine" data-v="semaine" hidden>
+ <div class="band bleu"><div class="ligne"><h2 id="titresem">Semaine</h2><div class="boutons"><button id="semav">Semaine précédente</button><button id="semap">Semaine suivante</button></div></div>
+  <div id="chiffres"></div><div id="barres"></div></div>
+ <div class="band"><h2>Repos</h2><div id="repos"></div></div>
+</section>
+
+<section id="v-frais" data-v="frais" hidden>
+ <div class="band bleu"><h2>Frais de route</h2><div id="totalfrais"></div></div>
+ <div class="band"><div id="joursfrais"></div>
+  <h2>Autres dépenses</h2>
+  <form id="depense" class="grille"><label>Date<input id="depd" type="date" required></label><label>Quoi<input id="depl" maxlength="60" required placeholder="Parking, péage, lavage"></label><label>Montant (€)<input id="depm" type="number" step="0.01" min="0" inputmode="decimal" required></label><div class="boutons"><button class="fort">Ajouter la dépense</button></div></form><div id="depenses"></div>
+  <h2>Tarifs</h2><p class="note">Chaque barème s'applique à partir de sa date : tes anciens frais ne bougent pas quand tu ajoutes un nouveau tarif. L'avenant 83 n'était pas étendu à toutes les entreprises mi-décembre 2026, vérifie avec la tienne.</p>
+  <div id="tarifs"></div>
+  <form id="bareme" class="grille"><label>À partir du<input id="bd" type="date" required></label><label>Repas (€)<input id="br" type="number" step="0.01" min="0" required></label><label>Casse-croûte (€)<input id="bc" type="number" step="0.01" min="0" required></label><label>1 repas et découcher (€)<input id="b1" type="number" step="0.01" min="0" required></label><label>2 repas et découcher (€)<input id="b2" type="number" step="0.01" min="0" required></label><div class="boutons"><button class="fort">Ajouter le barème</button></div></form></div>
+</section>
+
+<section id="v-carnet" data-v="carnet" hidden>
+ <div class="band"><h2>Carnet</h2>
+  <div class="boutons"><button id="rapport" class="fort">Enregistrer le relevé</button><button id="drive" class="fort" hidden>Envoyer dans Drive</button><button id="lirerapport">Écouter le bilan</button><button id="ajouter">Ajouter une ligne</button><label class="bouton">Lire une carte conducteur<input id="ddd" type="file" accept=".ddd,.c1b,.tgd,.DDD,.C1B" class="cache"></label></div>
+  <details id="reprise"><summary>Ma journée a déjà commencé</summary><form id="base" class="grille"><label>Prise de service<input id="bst" type="time" required></label><label>Conduite aujourd'hui (min)<input id="bdr" type="number" min="0" max="600" required></label><label>Conduite depuis la pause (min)<input id="bco" type="number" min="0" max="270" required></label><label>Autre travail (min)<input id="btr" type="number" min="0" max="900" required></label><label>Conduite cette semaine avant aujourd'hui (min)<input id="bav" type="number" min="0" max="3360" required></label><div class="boutons"><button class="fort">Reprendre ici</button></div></form></details>
+  <div id="lignes"></div><p class="note">Ce relevé t'aide à suivre tes heures. Lors d'un contrôle, seules les données du tachygraphe et de ta carte font foi.</p></div>
+ <div class="band pale"><h2>Coffre</h2><p>Permis, carte conducteur, visite médicale. Tes documents sont chiffrés et restent sur cet appareil.</p><div id="coffre"></div></div>
+</section>
+
+<section id="v-profil" data-v="profil" hidden>
+ <div class="band"><h2>Mon camion</h2>
+  <div class="boutons" id="modeles"><button data-m="semi">Semi 44 t</button><button data-m="porteur">Porteur 19 t</button><button data-m="petit">Porteur 12 t</button></div>
+  <div class="grille">
+   <label>Nom du camion<input id="pn" maxlength="40" data-s="profil.nom"></label>
+   <label>Hauteur (m)<input id="ph" type="number" step="0.01" min="1.5" max="5" data-s="profil.h"></label>
+   <label>Largeur (m)<input id="pl" type="number" step="0.01" min="1.5" max="4" data-s="profil.l"></label>
+   <label>Longueur (m)<input id="pL" type="number" step="0.1" min="4" max="26" data-s="profil.L"></label>
+   <label>Poids total (t)<input id="pp" type="number" step="0.1" min="3.5" max="60" data-s="profil.p"></label>
+   <label>Poids par essieu (t)<input id="pe" type="number" step="0.1" min="1" max="13" data-s="profil.e"></label>
+   <label>Vitesse moyenne (km/h)<input id="pv" type="number" min="30" max="90" data-s="profil.moy"></label>
+   <label class="coche"><input id="pa" type="checkbox" data-s="profil.adr">Matières dangereuses</label></div>
+  <h2>Mes règles</h2><div class="grille">
+   <label>Amplitude maximale<select id="ra" data-s="profil.amp"><option value="720">12 h, règle générale</option><option value="780">13 h, repos de 11 h le soir</option><option value="840">14 h, si mon entreprise y a droit</option><option value="900">15 h, limite avec repos de 9 h</option></select><small>À confirmer avec ton accord d'entreprise</small></label>
+   <label>Type de conducteur<select id="rc" data-s="profil.cat"><option value="3360">Grand routier, 56 h de service</option><option value="3120">Autre conducteur, 52 h</option><option value="2880">Messagerie, 48 h</option></select></label>
+   <label>Conduite la semaine dernière (h)<input id="rl" type="number" min="0" max="56" step="0.25" data-s="last"><small>Vide : lue dans le carnet</small></label>
+   <label>Première alerte<select id="rw" data-s="warn"><option value="30">30 minutes avant</option><option value="45">45 minutes avant</option><option value="60">1 heure avant</option></select></label>
+   <label class="coche"><input id="rd" type="checkbox" data-s="duo">Double équipage</label>
+   <label class="coche"><input id="rx" type="checkbox" data-s="ext">Journée à 10 h de conduite</label>
+   <label class="coche"><input id="rv" type="checkbox" data-s="voix">Alertes à voix haute</label>
+   <label class="coche reseau"><input id="rg" type="checkbox" data-s="auto">Activité détectée par le GPS</label></div>
+  <div class="boutons" style="margin-top:14px"><button id="testvoix">Tester l'alerte</button></div>
+  <h2>À ne pas oublier</h2><form id="rappel" class="grille"><label>Quoi<input id="rq" list="types" maxlength="60" required></label><label>Date limite<input id="rj" type="date" required></label><div class="boutons"><button class="fort">Ajouter le rappel</button></div></form><datalist id="types"><option>Visite médicale</option><option>Contrôle technique</option><option>Contrôle du tachygraphe</option><option>Carte conducteur</option><option>FCO</option><option>Vidange</option></datalist><div id="rappels"></div>
+  <h2>Mes données</h2><p id="ousont"></p><div class="boutons"><button id="exporter">Sauvegarder mes données</button><label class="bouton">Restaurer une sauvegarde<input id="importer" type="file" accept=".json" class="cache"></label><button id="effacer" class="rouge">Tout effacer</button></div>
+  <p class="note" style="margin-top:14px">Itinéraires, adresses, parkings et météo sont demandés à des services publics fondés sur OpenStreetMap, et à Open-Meteo. Ils reçoivent les lieux de ton trajet et ton gabarit, jamais ton carnet ni tes documents. L'itinéraire dépend des hauteurs et tonnages connus d'OpenStreetMap : les panneaux restent prioritaires.</p></div>
+</section>
+</main>
+<nav aria-label="Écrans"><a href="#route">Route</a><a href="#semaine">Semaine</a><a href="#frais">Frais</a><a href="#carnet">Carnet</a><a href="#profil">Profil</a></nav>
+<div id="toast" role="status" hidden></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+<script src="villes.js" defer></script><script src="moteur.js" defer></script><script src="coffre.js" defer></script><script src="app.js" defer></script>
+</body></html>
