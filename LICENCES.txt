@@ -27,3 +27,4 @@ SOFTWARE.
 Leaflet 1.9.4 : licence BSD 2 clauses, chargé depuis unpkg.com
 Cartes, adresses, itinéraires et parkings : © les contributeurs d'OpenStreetMap, licence ODbL
 Météo : Open-Meteo.com, CC BY 4.0. Son offre gratuite est réservée à un usage non commercial.
+Police Overpass : © The Overpass Project Authors, licence SIL Open Font License 1.1 (openfontlicense.org)

@@ -1,5 +1,8 @@
 /* Panneaux d'autoroute et disque de tachygraphe en papier */
+@font-face{font-family:Overpass;src:url(overpass.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#071526);--ink:light-dark(#10192b,#eef3fb);--bleu:light-dark(#0b4a9e,#0a3570);--lien:light-dark(#0b4a9e,#bcd6ff);--pale:light-dark(#dfeafa,#0f2746);--trait:light-dark(#8099bd,#4c6b98);--doux:light-dark(#4a5a75,#a9bddb);--rouge:light-dark(#c8201a,#ff8d83);--C:#0b4a9e;--T:#d9480f;--D:#6b778d;--P:#8fb7e8}
+/* Téléphones dont le moteur web ne connaît pas light-dark() */
+@supports not (color:light-dark(red,blue)){:root{--bg:#fff;--ink:#10192b;--bleu:#0b4a9e;--lien:#0b4a9e;--pale:#dfeafa;--trait:#8099bd;--doux:#4a5a75;--rouge:#c8201a;}@media(prefers-color-scheme:dark){:root{--bg:#071526;--ink:#eef3fb;--bleu:#0a3570;--lien:#bcd6ff;--pale:#0f2746;--trait:#4c6b98;--doux:#a9bddb;--rouge:#ff8d83;}}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Overpass,"Trebuchet MS",sans-serif;overflow-x:clip;padding-bottom:calc(68px + env(safe-area-inset-bottom,0px));font-variant-numeric:tabular-nums}
